@@ -208,6 +208,16 @@ button.ghost {
   justify-content: space-between;
   gap: 12px;
   align-items: start;
+  min-width: 0;
+}
+
+.summary-head > div:first-child {
+  min-width: 0;
+}
+
+.summary-head h2,
+.summary-head p {
+  overflow-wrap: anywhere;
 }
 
 .dominant-chip {
@@ -404,6 +414,26 @@ button.ghost {
   .hero,
   .panel {
     padding: 18px;
+  }
+
+  .summary-head {
+    gap: 8px;
+  }
+
+  .summary-head h2 {
+    font-size: 1.45rem;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+  }
+
+  .summary-head p {
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  .dominant-chip {
+    padding: 8px 12px;
+    font-size: 0.92rem;
   }
 
   .metrics {
