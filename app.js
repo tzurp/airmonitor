@@ -1,0 +1,481 @@
+import { AirApiClient, AirApiError, AirQualityService } from "./src/index.js";
+import { distanceKm, places } from "./src/index.js";
+
+const API_BASE_URL = "https://proud-star-44eb.bedekbyte.workers.dev/v1/envista";
+const MAX_AUTO_SELECT_DISTANCE_KM = 20;
+
+const elements = {
+  placesList: document.getElementById("placesList"),
+  locationStatus: document.getElementById("locationStatus"),
+  locationButton: document.getElementById("locationButton"),
+  radiusInput: document.getElementById("radiusInput"),
+  radiusValue: document.getElementById("radiusValue"),
+  installButton: document.getElementById("installButton"),
+  loadButton: document.getElementById("loadButton"),
+  selectedPlaceName: document.getElementById("selectedPlaceName"),
+  selectedPlaceMeta: document.getElementById("selectedPlaceMeta"),
+  dominantChip: document.getElementById("dominantChip"),
+  stationCount: document.getElementById("stationCount"),
+  dominantPsi: document.getElementById("dominantPsi"),
+  dominantSeverity: document.getElementById("dominantSeverity"),
+  pollutantList: document.getElementById("pollutantList"),
+  connectionStatus: document.getElementById("connectionStatus"),
+  lastUpdated: document.getElementById("lastUpdated")
+};
+
+const storageKeys = {
+  placeId: "airmonitor.selectedPlaceId",
+  radiusKm: "airmonitor.radiusKm",
+  summary: "airmonitor.lastSummary"
+};
+
+const appState = {
+  summary: null,
+  loading: false,
+  error: null,
+  deferredInstallPrompt: null,
+  selectedPlaceId: null,
+  savedPlaceId: null
+};
+
+function loadSetting(key, fallback) {
+  const value = localStorage.getItem(key);
+  return value ?? fallback;
+}
+
+function saveSetting(key, value) {
+  localStorage.setItem(key, String(value));
+}
+
+function initializeUi() {
+  const savedPlaceId = loadSetting(storageKeys.placeId, "");
+  const savedRadius = Number(loadSetting(storageKeys.radiusKm, 7));
+
+  elements.radiusInput.value = String(Number.isFinite(savedRadius) ? savedRadius : 7);
+  appState.savedPlaceId = savedPlaceId && places.some((place) => place.id === savedPlaceId)
+    ? savedPlaceId
+    : null;
+  appState.selectedPlaceId = null;
+
+  syncRadiusLabel();
+  renderIdleState();
+}
+
+async function setDefaultPlaceFromUserLocation() {
+  elements.locationButton.disabled = true;
+
+  const resolvedSavedPlace = appState.savedPlaceId
+    ? places.find((place) => place.id === appState.savedPlaceId) ?? null
+    : null;
+
+  if (!("geolocation" in navigator)) {
+    appState.selectedPlaceId = null;
+    elements.connectionStatus.textContent = "Location unavailable";
+    elements.lastUpdated.textContent = "This browser does not support geolocation.";
+    elements.locationStatus.textContent = "This browser does not support geolocation.";
+    renderPlacesList();
+    elements.locationButton.disabled = false;
+    return;
+  }
+
+  if (!window.isSecureContext) {
+    appState.selectedPlaceId = null;
+    elements.connectionStatus.textContent = "Location blocked";
+    elements.lastUpdated.textContent = "Geolocation requires localhost or HTTPS.";
+    elements.locationStatus.textContent = "Geolocation requires localhost or HTTPS.";
+    renderPlacesList();
+    elements.locationButton.disabled = false;
+    return;
+  }
+
+  elements.connectionStatus.textContent = "Locating";
+  elements.lastUpdated.textContent = "Finding the nearest place...";
+  elements.locationStatus.textContent = "Reading your current location...";
+
+  try {
+    const position = await getCurrentPosition();
+    const userLocation = {
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude
+    };
+
+    const nearestMatch = findNearestPlace(userLocation);
+    const nearestPlace = nearestMatch?.place ?? null;
+    const nearestDistance = nearestMatch?.distance ?? Number.POSITIVE_INFINITY;
+
+    if (resolvedSavedPlace) {
+      const savedDistance = distanceKm(userLocation, resolvedSavedPlace);
+      if (savedDistance <= MAX_AUTO_SELECT_DISTANCE_KM) {
+        appState.selectedPlaceId = resolvedSavedPlace.id;
+        saveSetting(storageKeys.placeId, appState.selectedPlaceId);
+        elements.locationStatus.textContent = `Using saved place ${resolvedSavedPlace.name} (${formatDistance(savedDistance)} away).`;
+        renderPlacesList();
+        elements.locationButton.disabled = false;
+        return;
+      }
+    }
+
+    appState.selectedPlaceId =
+      nearestPlace && nearestDistance <= MAX_AUTO_SELECT_DISTANCE_KM ? nearestPlace.id : null;
+
+    if (appState.selectedPlaceId) {
+      saveSetting(storageKeys.placeId, appState.selectedPlaceId);
+      elements.locationStatus.textContent = `Using ${nearestPlace.name} (${formatDistance(nearestDistance)} away).`;
+      elements.connectionStatus.textContent = "Location matched";
+      elements.lastUpdated.textContent = `Matched ${nearestPlace.name} from your location.`;
+    } else if (nearestPlace) {
+      elements.connectionStatus.textContent = "No nearby place";
+      elements.lastUpdated.textContent = "No monitored place was found within 20 km.";
+      elements.locationStatus.textContent = `${nearestPlace.name} is ${formatDistance(nearestDistance)} away, which is outside the 20 km limit.`;
+    } else {
+      elements.connectionStatus.textContent = "No nearby place";
+      elements.lastUpdated.textContent = "No monitored place matched the current location.";
+      elements.locationStatus.textContent = "No monitored place matched the current location.";
+    }
+  } catch (error) {
+    appState.selectedPlaceId = null;
+    const locationErrorText = describeLocationError(error);
+    elements.connectionStatus.textContent = "Location unavailable";
+    elements.lastUpdated.textContent = locationErrorText;
+    elements.locationStatus.textContent = locationErrorText;
+  }
+
+  renderPlacesList();
+  elements.locationButton.disabled = false;
+}
+
+function syncRadiusLabel() {
+  elements.radiusValue.textContent = `${elements.radiusInput.value} km`;
+}
+
+function findNearestPlace(userLocation) {
+  return places
+    .map((place) => ({
+      place,
+      distance: distanceKm(userLocation, place)
+    }))
+    .sort((left, right) => left.distance - right.distance)[0] ?? null;
+}
+
+function formatDistance(distanceKmValue) {
+  return `${distanceKmValue.toFixed(1)} km`;
+}
+
+function renderPlacesList() {
+  const currentPlaceId = appState.selectedPlaceId;
+  const nodes = places.map((place) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `place-item${place.id === currentPlaceId ? " active" : ""}`;
+    button.dataset.placeId = place.id;
+    button.innerHTML = `
+      <strong>${place.name}</strong>
+      <span>${place.districtName}</span>
+    `;
+
+    button.addEventListener("click", () => {
+      appState.selectedPlaceId = place.id;
+      saveSetting(storageKeys.placeId, place.id);
+      elements.locationStatus.textContent = `Manually selected ${place.name}.`;
+      renderPlacesList();
+      if (!appState.loading) {
+        loadAirQuality();
+      }
+    });
+
+    return button;
+  });
+
+  elements.placesList.replaceChildren(...nodes);
+}
+
+function getCurrentPosition() {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0
+    });
+  });
+}
+
+function describeLocationError(error) {
+  if (!error || typeof error !== "object") {
+    return "The browser could not read your location.";
+  }
+
+  switch (error.code) {
+    case 1:
+      return "Location permission was denied in the browser.";
+    case 2:
+      return "The browser could not determine your location.";
+    case 3:
+      return "Location request timed out. Try again.";
+    default:
+      return "The browser could not read your location.";
+  }
+}
+
+function createClient() {
+  return new AirApiClient({ baseUrl: API_BASE_URL });
+}
+
+function createService() {
+  return new AirQualityService({ apiClient: createClient() });
+}
+
+async function loadAirQuality() {
+  if (!appState.selectedPlaceId) {
+    appState.error = new AirApiError("Select a place first.", { code: "NO_PLACE_SELECTED" });
+    renderState();
+    return;
+  }
+
+  const service = createService();
+  const placeId = appState.selectedPlaceId;
+  const radiusKm = Number(elements.radiusInput.value);
+
+  appState.loading = true;
+  appState.error = null;
+  renderState();
+
+  try {
+    const summary = await service.buildRegionSummary(placeId, radiusKm);
+    appState.summary = summary;
+    appState.loading = false;
+    saveLastSummary(summary);
+    renderState();
+  } catch (error) {
+    appState.summary = loadLastSummary();
+    appState.loading = false;
+    appState.error = normalizeError(error);
+    renderState();
+  }
+}
+
+function normalizeError(error) {
+  if (error instanceof AirApiError) {
+    return error;
+  }
+
+  if (error instanceof Error) {
+    return new AirApiError(error.message, { cause: error });
+  }
+
+  return new AirApiError(String(error));
+}
+
+function renderIdleState() {
+  elements.selectedPlaceName.textContent = "No place selected";
+  elements.selectedPlaceMeta.textContent = "Pick a place within 20 km of your location.";
+  elements.dominantChip.textContent = "Dominant pollutant";
+  elements.stationCount.textContent = "-";
+  elements.dominantPsi.textContent = "-";
+  elements.dominantSeverity.textContent = "-";
+  elements.dominantSeverity.className = "";
+  elements.pollutantList.innerHTML = "";
+  elements.connectionStatus.textContent = "Ready";
+  elements.lastUpdated.textContent = "Not loaded yet";
+  if (!elements.locationStatus.textContent) {
+    elements.locationStatus.textContent = "Location has not been checked yet.";
+  }
+}
+
+function saveLastSummary(summary) {
+  localStorage.setItem(storageKeys.summary, JSON.stringify(summary));
+}
+
+function loadLastSummary() {
+  const raw = localStorage.getItem(storageKeys.summary);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function renderState() {
+  syncRadiusLabel();
+
+  if (appState.loading) {
+    elements.connectionStatus.textContent = "Loading";
+    elements.lastUpdated.textContent = "Fetching live data...";
+    return;
+  }
+
+  if (appState.error) {
+    elements.connectionStatus.textContent = "Error";
+    elements.lastUpdated.textContent = appState.error.message;
+
+    if (!appState.summary) {
+      elements.selectedPlaceName.textContent = "Unable to load data";
+      elements.selectedPlaceMeta.textContent = errorSummary(appState.error);
+      elements.dominantChip.textContent = "Unavailable";
+      elements.stationCount.textContent = "-";
+      elements.dominantPsi.textContent = "-";
+      elements.dominantSeverity.textContent = "-";
+      elements.dominantSeverity.className = "";
+      elements.pollutantList.innerHTML = "";
+      return;
+    }
+  }
+
+  if (!appState.summary) {
+    renderIdleState();
+    return;
+  }
+
+  const { selectedPlace, radiusKm, stationCount, dominantPollutant, pollutantSummary, lastUpdatedAt } = appState.summary;
+
+  elements.connectionStatus.textContent = navigator.onLine ? "Loaded" : "Offline cache";
+  elements.selectedPlaceName.textContent = selectedPlace.name;
+  elements.selectedPlaceMeta.textContent = `${selectedPlace.districtName} • radius ${radiusKm} km`;
+  elements.stationCount.textContent = String(stationCount);
+  elements.dominantPsi.textContent = dominantPollutant?.psi != null ? Math.round(dominantPollutant.psi).toString() : "-";
+  elements.dominantSeverity.textContent = dominantPollutant?.severity?.label ?? "-";
+  elements.dominantSeverity.className = `metric-value dominant-severity ${dominantPollutant?.severity?.colorClass ?? ""}`.trim();
+  elements.dominantChip.textContent = dominantPollutant
+    ? `${dominantPollutant.pollutantName} • ${formatPollutantValue(dominantPollutant)}`
+    : "No dominant pollutant";
+  elements.lastUpdated.textContent = lastUpdatedAt
+    ? `Last reading: ${new Date(lastUpdatedAt).toLocaleString()}`
+    : "No timestamp available";
+
+  renderPollutantList(pollutantSummary, dominantPollutant?.pollutantName ?? null);
+}
+
+function errorSummary(error) {
+  if (!error) {
+    return "Unknown error";
+  }
+
+  if (error.code === "NO_PLACE_SELECTED") {
+    return "Choose a place manually or enable location.";
+  }
+
+  if (error.code === "NETWORK_BLOCKED") {
+    return "Browser blocked the request. Check CORS and TLS/certificate validity.";
+  }
+
+  if (error.code === "OFFLINE_CACHE_MISS") {
+    return "Offline and no cached response is available yet.";
+  }
+
+  if (error.code === "HTTP_ERROR" && error.status != null) {
+    return `Air API returned HTTP ${error.status}.`;
+  }
+
+  return error.message || "Unknown error";
+}
+
+function formatPollutantValue(item) {
+  if (item?.value == null) {
+    return "N/A";
+  }
+
+  const value = Number.isInteger(item.value) ? String(item.value) : item.value.toFixed(1);
+  return item.units ? `${value} ${item.units}` : value;
+}
+
+function renderPollutantList(summary, dominantName) {
+  const rows = summary.map((item) => {
+    const value = item.value ?? "N/A";
+    const psi = item.psi != null ? Math.round(item.psi) : "N/A";
+    const severity = item.severity?.label ?? "N/A";
+    const isDominant = item.pollutantName === dominantName;
+    const row = document.createElement("article");
+    row.className = `pollutant-row${isDominant ? " dominant" : ""}`;
+
+    row.innerHTML = `
+      <div>
+        <strong>${item.pollutantName}</strong>
+        <div><small>${isDominant ? "Dominant pollutant" : item.stationName ?? "No station data"}</small></div>
+      </div>
+      <div><small>Value</small><br /><strong>${value}</strong></div>
+      <div><small>PSI</small><br /><strong>${psi}</strong></div>
+      <div><small>Severity</small><br /><strong>${severity}</strong></div>
+    `;
+
+    return row;
+  });
+
+  elements.pollutantList.replaceChildren(...rows);
+}
+
+elements.radiusInput.addEventListener("input", syncRadiusLabel);
+elements.radiusInput.addEventListener("change", () => {
+  saveSetting(storageKeys.radiusKm, elements.radiusInput.value);
+});
+elements.loadButton.addEventListener("click", () => {
+  saveSetting(storageKeys.placeId, appState.selectedPlaceId || "");
+  saveSetting(storageKeys.radiusKm, elements.radiusInput.value);
+  loadAirQuality();
+});
+elements.locationButton.addEventListener("click", async () => {
+  await setDefaultPlaceFromUserLocation();
+  if (appState.selectedPlaceId) {
+    await loadAirQuality();
+  }
+});
+
+elements.installButton.addEventListener("click", async () => {
+  const promptEvent = appState.deferredInstallPrompt;
+  if (!promptEvent) {
+    return;
+  }
+
+  promptEvent.prompt();
+  await promptEvent.userChoice;
+  appState.deferredInstallPrompt = null;
+  elements.installButton.hidden = true;
+});
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  appState.deferredInstallPrompt = event;
+  elements.installButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  appState.deferredInstallPrompt = null;
+  elements.installButton.hidden = true;
+  elements.connectionStatus.textContent = "Installed";
+});
+
+window.addEventListener("online", () => {
+  renderState();
+});
+
+window.addEventListener("offline", () => {
+  renderState();
+});
+
+async function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) {
+    return;
+  }
+
+  try {
+    await navigator.serviceWorker.register("./sw.js");
+  } catch {
+    elements.connectionStatus.textContent = "PWA unavailable";
+  }
+}
+
+async function bootstrap() {
+  initializeUi();
+  registerServiceWorker();
+  await setDefaultPlaceFromUserLocation();
+
+  if (appState.selectedPlaceId) {
+    await loadAirQuality();
+  } else {
+    renderState();
+  }
+}
+
+bootstrap();

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#205040" />
+    <title>AirMonitor Web</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Air quality in Israel</p>
+          <h1>AirMonitor</h1>
+          <p class="hero-copy">
+            Choose a place, set a radius, and inspect the highest observed pollutant values from nearby stations.
+          </p>
+        </div>
+        <div class="status-card">
+          <span class="status-label">Status</span>
+          <strong id="connectionStatus">Ready</strong>
+          <span id="lastUpdated">Not loaded yet</span>
+          <button id="installButton" type="button" class="ghost install-button" hidden>Install app</button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel controls">
+          <h2>Query</h2>
+          <div class="places-block">
+            <div class="section-title">
+              <h3>Places</h3>
+              <span>Tap to select</span>
+            </div>
+            <div id="placesList" class="places-list" aria-label="Available places"></div>
+          </div>
+          <div class="location-block">
+            <p id="locationStatus" class="hint">Location has not been checked yet.</p>
+            <button id="locationButton" type="button" class="ghost">Use my location</button>
+          </div>
+          <label>
+            Radius (km)
+            <input id="radiusInput" type="range" min="1" max="30" step="1" />
+            <span id="radiusValue" class="inline-value"></span>
+          </label>
+          <div class="button-row">
+            <button id="loadButton" type="button">Load air quality</button>
+          </div>
+          <p class="hint">
+            Installation is optional. The app also works directly in the browser tab.
+          </p>
+        </section>
+
+        <section class="panel summary">
+          <div class="summary-head">
+            <div>
+              <h2 id="selectedPlaceName">No place selected</h2>
+              <p id="selectedPlaceMeta">Waiting for data.</p>
+            </div>
+            <div class="dominant-chip" id="dominantChip">Dominant pollutant</div>
+          </div>
+
+          <div class="metrics">
+            <article class="metric">
+              <span>Nearby stations</span>
+              <strong id="stationCount">-</strong>
+            </article>
+            <article class="metric">
+              <span>Dominant PSI</span>
+              <strong id="dominantPsi">-</strong>
+            </article>
+            <article class="metric">
+              <span>Severity</span>
+              <strong id="dominantSeverity">-</strong>
+            </article>
+          </div>
+
+          <div class="pollutant-list-wrap">
+            <div class="section-title">
+              <h3>Pollutants</h3>
+              <span>Maximum value across nearby stations</span>
+            </div>
+            <div id="pollutantList" class="pollutant-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

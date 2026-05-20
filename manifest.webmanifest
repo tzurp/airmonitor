@@ -1,0 +1,18 @@
+{
+  "name": "AirMonitor",
+  "short_name": "AirMonitor",
+  "description": "Client-side air quality monitor for Israeli regions.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3efe7",
+  "theme_color": "#205040",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
