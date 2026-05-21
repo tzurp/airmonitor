@@ -22,7 +22,8 @@
 html,
 body {
   margin: 0;
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   font-family: var(--font-main);
   color: var(--text);
   background:
@@ -44,6 +45,8 @@ body::before {
 
 .shell {
   width: min(1200px, calc(100vw - 32px));
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
   padding: 28px 0 40px;
 }
@@ -249,6 +252,8 @@ button.ghost {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+  align-content: start;
+  grid-auto-rows: min-content;
 }
 
 .metric {
