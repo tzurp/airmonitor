@@ -6,6 +6,7 @@ const MAX_AUTO_SELECT_DISTANCE_KM = 20;
 
 const elements = {
   placesList: document.getElementById("placesList"),
+  placesSelect: document.getElementById("placesSelect"),
   locationStatus: document.getElementById("locationStatus"),
   locationButton: document.getElementById("locationButton"),
   radiusInput: document.getElementById("radiusInput"),
@@ -58,6 +59,7 @@ function initializeUi() {
   appState.selectedPlaceId = null;
 
   syncRadiusLabel();
+  renderPlacesList();
   renderIdleState();
 }
 
@@ -163,6 +165,11 @@ function formatDistance(distanceKmValue) {
 
 function renderPlacesList() {
   const currentPlaceId = appState.selectedPlaceId;
+  const selectNodes = [
+    new Option("Select a place", "", currentPlaceId == null, currentPlaceId == null),
+    ...places.map((place) => new Option(place.name, place.id, place.id === currentPlaceId, place.id === currentPlaceId))
+  ];
+
   const nodes = places.map((place) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -186,6 +193,7 @@ function renderPlacesList() {
     return button;
   });
 
+  elements.placesSelect.replaceChildren(...selectNodes);
   elements.placesList.replaceChildren(...nodes);
 }
 
@@ -409,6 +417,23 @@ function renderPollutantList(summary, dominantName) {
 elements.radiusInput.addEventListener("input", syncRadiusLabel);
 elements.radiusInput.addEventListener("change", () => {
   saveSetting(storageKeys.radiusKm, elements.radiusInput.value);
+});
+elements.placesSelect.addEventListener("change", (event) => {
+  const placeId = event.target.value;
+  if (!placeId) {
+    return;
+  }
+
+  appState.selectedPlaceId = placeId;
+  saveSetting(storageKeys.placeId, placeId);
+  const place = places.find((item) => item.id === placeId);
+  if (place) {
+    elements.locationStatus.textContent = `Manually selected ${place.name}.`;
+  }
+  renderPlacesList();
+  if (!appState.loading) {
+    loadAirQuality();
+  }
 });
 elements.loadButton.addEventListener("click", () => {
   saveSetting(storageKeys.placeId, appState.selectedPlaceId || "");
