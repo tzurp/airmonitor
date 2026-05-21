@@ -1,4 +1,4 @@
-const CACHE_VERSION = "airmonitor-pwa-v4";
+const CACHE_VERSION = "airmonitor-pwa-v5";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -15,7 +15,8 @@ const APP_SHELL = [
   "./src/core/airQualityService.js",
   "./src/core/geodesy.js",
   "./src/core/thresholds.js",
-  "./icons/icon.svg"
+  "./icons/icon_192.png",
+  "./icons/icon_512.png"
 ];
 
 self.addEventListener("install", (event) => {

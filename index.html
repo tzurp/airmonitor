@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#205040" />
     <title>AirMonitor Web</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="./icons/icon.svg" />
+    <link rel="icon" href="./icons/icon_192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/icon_192.png" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -16,16 +16,19 @@
       <header class="hero">
         <div>
           <p class="eyebrow">Air quality in Israel</p>
-          <h1>AirMonitor</h1>
+          <h1 class="title">
+            AirMonitorIL
+            <img src = "./icons/icon_192.png" alt="AirMonitorIL logo" class="title-icon" />
+          </h1>
           <p class="hero-copy">
-            Choose a place, set a radius, and inspect the highest observed pollutant values from nearby stations.
+            Choose a place and set a radius.
           </p>
         </div>
         <div class="status-card">
           <span class="status-label">Status</span>
           <strong id="connectionStatus">Ready</strong>
           <span id="lastUpdated">Not loaded yet</span>
-          <button id="installButton" type="button" class="ghost install-button" hidden>Install app</button>
+          <button id="installButton" type="button" class="ghost install-button">Install app</button>
         </div>
       </header>
 
@@ -55,9 +58,6 @@
           <div class="button-row">
             <button id="loadButton" type="button">Load air quality</button>
           </div>
-          <p class="hint">
-            Installation is optional. The app also works directly in the browser tab.
-          </p>
         </section>
 
         <section class="panel summary">

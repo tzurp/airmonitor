@@ -61,6 +61,22 @@ function initializeUi() {
   syncRadiusLabel();
   renderPlacesList();
   renderIdleState();
+  syncInstallButtonState();
+}
+
+function isStandaloneMode() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function syncInstallButtonState() {
+  if (isStandaloneMode()) {
+    elements.installButton.hidden = true;
+    elements.installButton.disabled = false;
+    return;
+  }
+
+  elements.installButton.hidden = false;
+  elements.installButton.disabled = !appState.deferredInstallPrompt;
 }
 
 async function setDefaultPlaceFromUserLocation() {
@@ -462,12 +478,12 @@ elements.installButton.addEventListener("click", async () => {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   appState.deferredInstallPrompt = event;
-  elements.installButton.hidden = false;
+  syncInstallButtonState();
 });
 
 window.addEventListener("appinstalled", () => {
   appState.deferredInstallPrompt = null;
-  elements.installButton.hidden = true;
+  syncInstallButtonState();
   elements.connectionStatus.textContent = "Installed";
 });
 
