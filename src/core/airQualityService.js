@@ -41,7 +41,7 @@ export class AirQualityService {
       .sort((left, right) => left.distanceKm - right.distanceKm);
   }
 
-  async buildRegionSummary(placeId, radiusKm) {
+  async buildRegionSummary(placeId, radiusKm, { onLoadingMessageChange } = {}) {
     const selectedPlace = this.getPlace(placeId);
     if (!selectedPlace) {
       throw new Error(`Unknown place: ${placeId}`);
@@ -49,6 +49,14 @@ export class AirQualityService {
 
     const allStations = await this.apiClient.getStations();
     const nearbyStations = this.findStationsWithinRadius(selectedPlace, allStations, radiusKm);
+
+    if (typeof onLoadingMessageChange === "function") {
+      const allNearbyStationsCached =
+        nearbyStations.length > 0 &&
+        nearbyStations.every((station) => this.apiClient.isStationLatestDataFresh(station.stationId));
+
+      onLoadingMessageChange(allNearbyStationsCached ? "Fetching from cache..." : "Fetching live data...");
+    }
 
     const detailedStations = await Promise.all(
       nearbyStations.map(async (station) => {

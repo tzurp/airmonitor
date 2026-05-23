@@ -37,6 +37,7 @@ export const places = [
   { id: "arad", name: "ערד", districtName: "דרום", arealLocation: "דרום", latitude: 31.24897, longitude: 35.21597 },
   { id: "dead-sea", name: "ים המלח", districtName: "דרום", arealLocation: "דרום", latitude: 31.457835, longitude: 35.383127 },
   { id: "yeruham", name: "ירוחם", districtName: "דרום", arealLocation: "דרום", latitude: 30.98501, longitude: 34.932 },
+  { id: "ktora", name: "קטורה", districtName: "דרום", arealLocation: "דרום", latitude: 29.96685938, longitude: 35.05955144 },
   { id: "eilat", name: "אילת", districtName: "דרום", arealLocation: "דרום", latitude: 29.566962, longitude: 34.949795 }
 ];
 

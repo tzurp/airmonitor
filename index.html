@@ -60,20 +60,30 @@
           <div class="dominant-chip" id="dominantChip">Dominant pollutant</div>
         </div>
 
-        <div class="metrics">
-          <article class="metric">
-            <span>Nearby stations</span>
-            <strong id="stationCount">-</strong>
-          </article>
-          <article class="metric">
-            <span>Dominant PSI</span>
-            <strong id="dominantPsi">-</strong>
-          </article>
-          <article class="metric">
-            <span>Severity</span>
-            <strong id="dominantSeverity">-</strong>
-          </article>
-        </div>
+          <div class="metrics">
+            <article class="metric">
+              <span>Nearby stations</span>
+              <strong id="stationCount">-</strong>
+            </article>
+            <article class="metric">
+              <span>Dominant PSI</span>
+              <strong id="dominantPsi">-</strong>
+            </article>
+            <article class="metric">
+              <span>Severity</span>
+              <div class="severity-value-wrap">
+                <strong id="dominantSeverity">-</strong>
+                <span
+                  id="severityWarning"
+                  class="severity-warning"
+                  role="img"
+                  aria-label="There is not enough data for this region. Try to increas the Radius and Load air quality again."
+                  title="There is not enough data for this region. Try to increas the Radius and Load air quality again."
+                  hidden
+                >!</span>
+              </div>
+            </article>
+          </div>
 
         <div class="status-card">
           <div class="status-row">

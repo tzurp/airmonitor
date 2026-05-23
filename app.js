@@ -3,6 +3,8 @@ import { distanceKm, places } from "./src/index.js";
 
 const API_BASE_URL = "https://proud-star-44eb.bedekbyte.workers.dev/v1/envista";
 const MAX_AUTO_SELECT_DISTANCE_KM = 20;
+const PLACE_CACHE_FRESHNESS_WINDOW_MS = 30 * 60 * 1000;
+const PLACE_SUMMARY_CACHE_STORAGE_PREFIX = "airmonitor.placeSummaryCache.";
 
 const elements = {
   placesList: document.getElementById("placesList"),
@@ -19,6 +21,7 @@ const elements = {
   stationCount: document.getElementById("stationCount"),
   dominantPsi: document.getElementById("dominantPsi"),
   dominantSeverity: document.getElementById("dominantSeverity"),
+  severityWarning: document.getElementById("severityWarning"),
   pollutantList: document.getElementById("pollutantList"),
   connectionStatus: document.getElementById("connectionStatus"),
   lastUpdated: document.getElementById("lastUpdated")
@@ -33,6 +36,7 @@ const storageKeys = {
 const appState = {
   summary: null,
   loading: false,
+  loadingMessage: "Fetching live data...",
   error: null,
   deferredInstallPrompt: null,
   selectedPlaceId: null,
@@ -191,6 +195,7 @@ function renderPlacesList() {
     button.type = "button";
     button.className = `place-item${place.id === currentPlaceId ? " active" : ""}`;
     button.dataset.placeId = place.id;
+    applyCachedPlaceVisual(button, getFreshCachedPlaceVisual(place.id));
     button.innerHTML = `
       <strong>${place.name}</strong>
       <span>${place.districtName}</span>
@@ -255,19 +260,40 @@ async function loadAirQuality() {
     return;
   }
 
-  const service = createService();
   const placeId = appState.selectedPlaceId;
   const radiusKm = Number(elements.radiusInput.value);
+  const cachedSummary = loadCachedPlaceSummary(placeId, radiusKm);
+
+  if (cachedSummary) {
+    appState.summary = cachedSummary.summary;
+    appState.loading = false;
+    appState.loadingMessage = "Fetching from cache...";
+    appState.error = null;
+    saveLastSummary(appState.summary);
+    renderPlacesList();
+    renderState();
+    return;
+  }
+
+  const service = createService();
 
   appState.loading = true;
+  appState.loadingMessage = "Fetching live data...";
   appState.error = null;
   renderState();
 
   try {
-    const summary = await service.buildRegionSummary(placeId, radiusKm);
+    const summary = await service.buildRegionSummary(placeId, radiusKm, {
+      onLoadingMessageChange(message) {
+        appState.loadingMessage = message;
+        renderState();
+      }
+    });
     appState.summary = summary;
     appState.loading = false;
     saveLastSummary(summary);
+    saveCachedPlaceSummary(summary);
+    renderPlacesList();
     renderState();
   } catch (error) {
     appState.summary = loadLastSummary();
@@ -296,6 +322,7 @@ function renderIdleState() {
   elements.stationCount.textContent = "-";
   elements.dominantPsi.textContent = "-";
   elements.dominantSeverity.textContent = "-";
+  elements.severityWarning.hidden = true;
   elements.dominantSeverity.className = "";
   elements.pollutantList.innerHTML = "";
   elements.connectionStatus.textContent = "Ready";
@@ -307,6 +334,31 @@ function renderIdleState() {
 
 function saveLastSummary(summary) {
   localStorage.setItem(storageKeys.summary, JSON.stringify(summary));
+}
+
+function saveCachedPlaceSummary(summary) {
+  const placeId = summary?.selectedPlace?.id;
+  if (!placeId) {
+    return;
+  }
+
+  if (!hasSessionStorage()) {
+    return;
+  }
+
+  const cachedPlaceVisual = {
+    cachedAtMs: Date.now(),
+    radiusKm: summary?.radiusKm ?? null,
+    lastUpdatedAt: summary?.lastUpdatedAt ?? null,
+    summary,
+    dominantColorClass: summary?.dominantPollutant?.severity?.colorClass ?? null
+  };
+
+  try {
+    sessionStorage.setItem(getPlaceSummaryCacheKey(placeId), JSON.stringify(cachedPlaceVisual));
+  } catch {
+    // Ignore storage quota or browser session storage issues.
+  }
 }
 
 function loadLastSummary() {
@@ -322,12 +374,175 @@ function loadLastSummary() {
   }
 }
 
+function getFreshCachedPlaceVisual(placeId) {
+  const cached = loadCachedPlaceVisual(placeId);
+  if (!cached) {
+    return null;
+  }
+
+  return Date.now() - cached.cachedAtMs <= PLACE_CACHE_FRESHNESS_WINDOW_MS ? cached : null;
+}
+
+function loadCachedPlaceVisual(placeId) {
+  if (!hasSessionStorage()) {
+    return null;
+  }
+
+  try {
+    const raw = sessionStorage.getItem(getPlaceSummaryCacheKey(placeId));
+    if (!raw) {
+      return null;
+    }
+
+    const cached = JSON.parse(raw);
+    if (!cached || typeof cached !== "object") {
+      return null;
+    }
+
+    const cachedAtMs = Number(cached.cachedAtMs);
+    const dominantColorClass = typeof cached.dominantColorClass === "string"
+      ? cached.dominantColorClass
+      : null;
+
+    if (!Number.isFinite(cachedAtMs)) {
+      return null;
+    }
+
+    return {
+      cachedAtMs,
+      dominantColorClass
+    };
+  } catch {
+    return null;
+  }
+}
+
+function loadCachedPlaceSummary(placeId, radiusKm) {
+  if (!hasSessionStorage()) {
+    return null;
+  }
+
+  try {
+    const raw = sessionStorage.getItem(getPlaceSummaryCacheKey(placeId));
+    if (!raw) {
+      return null;
+    }
+
+    const cached = JSON.parse(raw);
+    if (!cached || typeof cached !== "object") {
+      return null;
+    }
+
+    if (Number(cached.radiusKm) !== Number(radiusKm)) {
+      return null;
+    }
+
+    const summary = cached.summary;
+    const lastUpdatedAt = summary?.lastUpdatedAt;
+    const lastUpdatedAtMs = lastUpdatedAt ? Date.parse(lastUpdatedAt) : null;
+    if (!Number.isFinite(lastUpdatedAtMs)) {
+      return null;
+    }
+
+    if (Date.now() - lastUpdatedAtMs > PLACE_CACHE_FRESHNESS_WINDOW_MS) {
+      return null;
+    }
+
+    return {
+      summary
+    };
+  } catch {
+    return null;
+  }
+}
+
+function applyCachedPlaceVisual(button, cachedPlaceVisual) {
+  if (!cachedPlaceVisual?.dominantColorClass) {
+    button.style.removeProperty("--place-bg");
+    button.style.removeProperty("--place-text");
+    button.style.removeProperty("--place-muted");
+    button.style.removeProperty("--place-border");
+    return;
+  }
+
+  const visual = getSeverityColorTokens(cachedPlaceVisual.dominantColorClass);
+  if (!visual) {
+    return;
+  }
+
+  button.style.setProperty("--place-bg", visual.background);
+  button.style.setProperty("--place-text", visual.text);
+  button.style.setProperty("--place-muted", visual.mutedText);
+  button.style.setProperty("--place-border", visual.border);
+}
+
+function getSeverityColorTokens(colorClass) {
+  switch (colorClass) {
+    case "severity-band-1":
+      return {
+        background: "#2f8f4e",
+        text: "#ffffff",
+        mutedText: "rgba(255, 255, 255, 0.84)",
+        border: "rgba(47, 143, 78, 0.45)"
+      };
+    case "severity-band-2":
+      return {
+        background: "#c8b231",
+        text: "#1f1d18",
+        mutedText: "rgba(31, 29, 24, 0.72)",
+        border: "rgba(200, 178, 49, 0.55)"
+      };
+    case "severity-band-3":
+      return {
+        background: "#d97a1f",
+        text: "#ffffff",
+        mutedText: "rgba(255, 255, 255, 0.84)",
+        border: "rgba(217, 122, 31, 0.55)"
+      };
+    case "severity-band-4":
+      return {
+        background: "#c8452d",
+        text: "#ffffff",
+        mutedText: "rgba(255, 255, 255, 0.84)",
+        border: "rgba(200, 69, 45, 0.55)"
+      };
+    case "severity-band-5":
+      return {
+        background: "#8e2f7d",
+        text: "#ffffff",
+        mutedText: "rgba(255, 255, 255, 0.84)",
+        border: "rgba(142, 47, 125, 0.55)"
+      };
+    case "severity-band-6":
+      return {
+        background: "#5b1637",
+        text: "#ffffff",
+        mutedText: "rgba(255, 255, 255, 0.84)",
+        border: "rgba(91, 22, 55, 0.55)"
+      };
+    default:
+      return null;
+  }
+}
+
+function getPlaceSummaryCacheKey(placeId) {
+  return `${PLACE_SUMMARY_CACHE_STORAGE_PREFIX}${placeId}`;
+}
+
+function hasSessionStorage() {
+  try {
+    return typeof sessionStorage !== "undefined";
+  } catch {
+    return false;
+  }
+}
+
 function renderState() {
   syncRadiusLabel();
 
   if (appState.loading) {
     elements.connectionStatus.textContent = "Loading";
-    elements.lastUpdated.textContent = "Fetching live data...";
+    elements.lastUpdated.textContent = appState.loadingMessage;
     return;
   }
 
@@ -342,6 +557,7 @@ function renderState() {
       elements.stationCount.textContent = "-";
       elements.dominantPsi.textContent = "-";
       elements.dominantSeverity.textContent = "-";
+      elements.severityWarning.hidden = true;
       elements.dominantSeverity.className = "";
       elements.pollutantList.innerHTML = "";
       return;
@@ -362,6 +578,7 @@ function renderState() {
   elements.dominantPsi.textContent = dominantPollutant?.psi != null ? Math.round(dominantPollutant.psi).toString() : "-";
   elements.dominantSeverity.textContent = dominantPollutant?.severity?.label ?? "-";
   elements.dominantSeverity.className = `metric-value dominant-severity ${dominantPollutant?.severity?.colorClass ?? ""}`.trim();
+  elements.severityWarning.hidden = !hasMissingFineDustData(pollutantSummary);
   elements.dominantChip.textContent = dominantPollutant
     ? `${dominantPollutant.pollutantName} • ${formatPollutantValue(dominantPollutant)}`
     : "No dominant pollutant";
@@ -403,6 +620,23 @@ function formatPollutantValue(item) {
 
   const value = Number.isInteger(item.value) ? String(item.value) : item.value.toFixed(1);
   return item.units ? `${value} ${item.units}` : value;
+}
+
+function hasMissingFineDustData(summary) {
+  const missingPollutants = new Set(["PM10", "PM2.5"]);
+
+  for (const item of summary ?? []) {
+    const pollutantName = item?.pollutantName;
+    if (!missingPollutants.has(pollutantName)) {
+      continue;
+    }
+
+    if (item.value == null) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function renderPollutantList(summary, dominantName) {
