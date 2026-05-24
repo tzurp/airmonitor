@@ -20,7 +20,7 @@
         <h1 class="title">
           AirMonitorIL
           <img src="./icons/icon_192.png" alt="AirMonitorIL logo" class="title-icon" />
-          <p id="version">v1.0.0</p>
+          <p id="version">v1.0.1</p>
         </h1>
       </div>
     </header>
@@ -74,14 +74,21 @@
               <span>Severity</span>
               <div class="severity-value-wrap">
                 <strong id="dominantSeverity">-</strong>
-                <span
-                  id="severityWarning"
-                  class="severity-warning"
-                  role="img"
-                  aria-label="There is not enough data for this region. Try to increas the Radius and Load air quality again."
-                  title="There is not enough data for this region. Try to increas the Radius and Load air quality again."
-                  hidden
-                >!</span>
+                <span id="severityWarningWrap" class="severity-warning-wrap" hidden>
+                  <button
+                    id="severityWarning"
+                    class="severity-warning"
+                    type="button"
+                    aria-describedby="severityWarningTooltip"
+                    aria-expanded="false"
+                    aria-label="There is not enough data for this region. Try to increase the radius and load air quality again."
+                  >!</button>
+                  <span
+                    id="severityWarningTooltip"
+                    class="severity-tooltip"
+                    role="tooltip"
+                  >There is not enough data for this region. Try to increase the radius and load air quality again.</span>
+                </span>
               </div>
             </article>
           </div>

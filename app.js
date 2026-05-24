@@ -21,6 +21,7 @@ const elements = {
   stationCount: document.getElementById("stationCount"),
   dominantPsi: document.getElementById("dominantPsi"),
   dominantSeverity: document.getElementById("dominantSeverity"),
+  severityWarningWrap: document.getElementById("severityWarningWrap"),
   severityWarning: document.getElementById("severityWarning"),
   pollutantList: document.getElementById("pollutantList"),
   connectionStatus: document.getElementById("connectionStatus"),
@@ -43,6 +44,8 @@ const appState = {
   savedPlaceId: null
 };
 
+const mobileSeverityWarningQuery = window.matchMedia("(hover: none) and (pointer: coarse)");
+
 function loadSetting(key, fallback) {
   const value = localStorage.getItem(key);
   return value ?? fallback;
@@ -63,9 +66,42 @@ function initializeUi() {
   appState.selectedPlaceId = null;
 
   syncRadiusLabel();
+  bindSeverityWarningInteractions();
   renderPlacesList();
   renderIdleState();
   syncInstallButtonState();
+}
+
+function bindSeverityWarningInteractions() {
+  const updateWarningState = () => {
+    setSeverityWarningOpen(false);
+  };
+
+  elements.severityWarning.addEventListener("click", () => {
+    if (!mobileSeverityWarningQuery.matches) {
+      return;
+    }
+
+    const isOpen = elements.severityWarningWrap.classList.toggle("is-open");
+    elements.severityWarning.setAttribute("aria-expanded", String(isOpen));
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!elements.severityWarningWrap.contains(event.target)) {
+      updateWarningState();
+    }
+  });
+
+  if (typeof mobileSeverityWarningQuery.addEventListener === "function") {
+    mobileSeverityWarningQuery.addEventListener("change", updateWarningState);
+  } else if (typeof mobileSeverityWarningQuery.addListener === "function") {
+    mobileSeverityWarningQuery.addListener(updateWarningState);
+  }
+}
+
+function setSeverityWarningOpen(isOpen) {
+  elements.severityWarningWrap.classList.toggle("is-open", isOpen);
+  elements.severityWarning.setAttribute("aria-expanded", String(isOpen));
 }
 
 function isStandaloneMode() {
@@ -322,7 +358,9 @@ function renderIdleState() {
   elements.stationCount.textContent = "-";
   elements.dominantPsi.textContent = "-";
   elements.dominantSeverity.textContent = "-";
-  elements.severityWarning.hidden = true;
+  elements.severityWarningWrap.hidden = true;
+  elements.severityWarningWrap.classList.remove("has-warning");
+  setSeverityWarningOpen(false);
   elements.dominantSeverity.className = "";
   elements.pollutantList.innerHTML = "";
   elements.connectionStatus.textContent = "Ready";
@@ -557,7 +595,9 @@ function renderState() {
       elements.stationCount.textContent = "-";
       elements.dominantPsi.textContent = "-";
       elements.dominantSeverity.textContent = "-";
-      elements.severityWarning.hidden = true;
+      elements.severityWarningWrap.hidden = true;
+      elements.severityWarningWrap.classList.remove("has-warning");
+      setSeverityWarningOpen(false);
       elements.dominantSeverity.className = "";
       elements.pollutantList.innerHTML = "";
       return;
@@ -578,7 +618,12 @@ function renderState() {
   elements.dominantPsi.textContent = dominantPollutant?.psi != null ? Math.round(dominantPollutant.psi).toString() : "-";
   elements.dominantSeverity.textContent = dominantPollutant?.severity?.label ?? "-";
   elements.dominantSeverity.className = `metric-value dominant-severity ${dominantPollutant?.severity?.colorClass ?? ""}`.trim();
-  elements.severityWarning.hidden = !hasMissingFineDustData(pollutantSummary);
+  const shouldShowSeverityWarning = hasMissingFineDustData(pollutantSummary);
+  elements.severityWarningWrap.hidden = !shouldShowSeverityWarning;
+  elements.severityWarningWrap.classList.toggle("has-warning", shouldShowSeverityWarning);
+  if (!shouldShowSeverityWarning) {
+    setSeverityWarningOpen(false);
+  }
   elements.dominantChip.textContent = dominantPollutant
     ? `${dominantPollutant.pollutantName} • ${formatPollutantValue(dominantPollutant)}`
     : "No dominant pollutant";
@@ -623,20 +668,20 @@ function formatPollutantValue(item) {
 }
 
 function hasMissingFineDustData(summary) {
-  const missingPollutants = new Set(["PM10", "PM2.5"]);
+  let pm10Missing = true;
+  let pm25Missing = true;
 
   for (const item of summary ?? []) {
-    const pollutantName = item?.pollutantName;
-    if (!missingPollutants.has(pollutantName)) {
-      continue;
+    if (item?.pollutantName === "PM10" && item.value != null) {
+      pm10Missing = false;
     }
 
-    if (item.value == null) {
-      return true;
+    if (item?.pollutantName === "PM2.5" && item.value != null) {
+      pm25Missing = false;
     }
   }
 
-  return false;
+  return pm10Missing && pm25Missing;
 }
 
 function renderPollutantList(summary, dominantName) {

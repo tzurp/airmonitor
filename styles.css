@@ -337,7 +337,17 @@ button.ghost {
   color: #ffffff;
 }
 
+.severity-warning-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .severity-warning {
+  appearance: none;
+  border: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -350,10 +360,49 @@ button.ghost {
   font-weight: 700;
   line-height: 1;
   cursor: help;
+  padding: 0;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 150ms ease, transform 150ms ease;
 }
 
-.severity-warning[hidden] {
-  display: none;
+.severity-warning-wrap.has-warning .severity-warning {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.severity-warning:focus-visible {
+  outline: 2px solid rgba(31, 29, 24, 0.75);
+  outline-offset: 2px;
+}
+
+.severity-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) scale(0.98);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  min-width: 13rem;
+  max-width: min(18rem, 72vw);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(31, 29, 24, 0.96);
+  color: #ffffff;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  box-shadow: 0 12px 30px rgba(31, 29, 24, 0.18);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.severity-warning-wrap:hover .severity-tooltip,
+.severity-warning-wrap:focus-within .severity-tooltip,
+.severity-warning-wrap.is-open .severity-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  pointer-events: auto;
 }
 
 .severity-band-1 {
@@ -474,6 +523,7 @@ button.ghost {
 }
 
 @media (max-width: 880px) {
+
   .hero,
   .summary-head {
     flex-direction: column;
@@ -547,5 +597,45 @@ button.ghost {
 
   .metrics {
     grid-template-columns: 1fr;
+  }
+
+  .severity-warning-wrap {
+    gap: 6px;
+  }
+
+  .severity-tooltip {
+    left: 0;
+    top: calc(100% + 8px);
+    transform: translateY(0) scale(0.98);
+    min-width: 0;
+    max-width: min(18rem, 76vw);
+  }
+
+  .severity-warning-wrap:hover .severity-tooltip,
+  .severity-warning-wrap:focus-within .severity-tooltip,
+  .severity-warning-wrap.is-open .severity-tooltip {
+    transform: translateY(0) scale(1);
+  }
+
+  /* Mobile override */
+  @media (max-width: 600px) {
+  .severity-tooltip {
+    max-width: 60vw;   /* narrower = more line breaks */
+    min-width: 50vw;   /* optional: ensures consistent width */
+    padding: 18px 16px;
+    line-height: 1.55;
+  }
+}
+
+
+  /* Desktop override (your bottom block) */
+  @media (min-width: 601px) {
+    .severity-tooltip {
+      left: 0;
+      top: calc(100% + 8px);
+      transform: translateY(0) scale(0.98);
+      min-width: 0;
+      max-width: min(18rem, 76vw);
+    }
   }
 }
