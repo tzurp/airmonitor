@@ -99,8 +99,24 @@ h1 {
 }
 
 .title-icon {
-  height: 1em;      /* matches text height */
-  width: auto;      /* keeps aspect ratio */
+  height: 1em;
+  /* matches text height */
+  width: auto;
+  /* keeps aspect ratio */
+}
+
+#version {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--muted);
+  color: white;
+  font-size: 1.0rem;
+  margin-left: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
 }
 
 .status-card,
@@ -261,7 +277,7 @@ button.ghost {
   min-width: 0;
 }
 
-.summary-head > div:first-child {
+.summary-head>div:first-child {
   min-width: 0;
 }
 

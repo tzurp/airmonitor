@@ -1,5 +1,5 @@
 export const pollutantThresholds = {
-  Nox: {
+  No2: {
     breakpoints: [
       [0, 249],
       [250, 499],
@@ -84,8 +84,8 @@ export function normalizePollutantName(name) {
     return "PM2.5";
   }
 
-  if (/^nox$/i.test(trimmed)) {
-    return "Nox";
+  if (/^no2$/i.test(trimmed)) {
+    return "No2";
   }
 
   return trimmed.toUpperCase() === "PM10" ? "PM10" : trimmed;
