@@ -23,6 +23,8 @@ const elements = {
   dominantSeverity: document.getElementById("dominantSeverity"),
   severityWarningWrap: document.getElementById("severityWarningWrap"),
   severityWarning: document.getElementById("severityWarning"),
+  psiFill: document.getElementById("psiFill"),
+  psiLabel: document.getElementById("psiLabel"),
   pollutantList: document.getElementById("pollutantList"),
   connectionStatus: document.getElementById("connectionStatus"),
   lastUpdated: document.getElementById("lastUpdated")
@@ -102,6 +104,45 @@ function bindSeverityWarningInteractions() {
 function setSeverityWarningOpen(isOpen) {
   elements.severityWarningWrap.classList.toggle("is-open", isOpen);
   elements.severityWarning.setAttribute("aria-expanded", String(isOpen));
+}
+
+function updatePSI(psi) {
+  if (psi == null || Number.isNaN(Number(psi))) {
+    elements.psiFill.style.width = "0%";
+    elements.psiFill.style.background = "linear-gradient(90deg, #2f8f4e, #6bbf59)";
+    elements.psiLabel.textContent = "N/A";
+    return;
+  }
+
+  const clampedPsi = Math.max(0, Math.min(500, Number(psi)));
+  const percent = (clampedPsi / 500) * 100;
+  elements.psiFill.style.width = `${percent}%`;
+  elements.psiFill.style.background = getPsiColor(clampedPsi);
+  elements.psiLabel.textContent = Math.round(clampedPsi).toString();
+}
+
+function getPsiColor(psi) {
+  if (psi < 50) {
+    return "linear-gradient(90deg, #2f8f4e, #6bbf59)";
+  }
+
+  if (psi < 100) {
+    return "linear-gradient(90deg, #c8b231, #e6cf54)";
+  }
+
+  if (psi < 200) {
+    return "linear-gradient(90deg, #d97a1f, #ef9c4d)";
+  }
+
+  if (psi < 300) {
+    return "linear-gradient(90deg, #c8452d, #e06a50)";
+  }
+
+  if (psi < 400) {
+    return "linear-gradient(90deg, #8e2f7d, #b353a0)";
+  }
+
+  return "linear-gradient(90deg, #5b1637, #7b274f)";
 }
 
 function isStandaloneMode() {
@@ -358,6 +399,7 @@ function renderIdleState() {
   elements.stationCount.textContent = "-";
   elements.dominantPsi.textContent = "-";
   elements.dominantSeverity.textContent = "-";
+  updatePSI(null);
   elements.severityWarningWrap.hidden = true;
   elements.severityWarningWrap.classList.remove("has-warning");
   setSeverityWarningOpen(false);
@@ -595,6 +637,7 @@ function renderState() {
       elements.stationCount.textContent = "-";
       elements.dominantPsi.textContent = "-";
       elements.dominantSeverity.textContent = "-";
+      updatePSI(null);
       elements.severityWarningWrap.hidden = true;
       elements.severityWarningWrap.classList.remove("has-warning");
       setSeverityWarningOpen(false);
@@ -618,6 +661,7 @@ function renderState() {
   elements.dominantPsi.textContent = dominantPollutant?.psi != null ? Math.round(dominantPollutant.psi).toString() : "-";
   elements.dominantSeverity.textContent = dominantPollutant?.severity?.label ?? "-";
   elements.dominantSeverity.className = `metric-value dominant-severity ${dominantPollutant?.severity?.colorClass ?? ""}`.trim();
+  updatePSI(dominantPollutant?.psi ?? null);
   const shouldShowSeverityWarning = hasMissingFineDustData(pollutantSummary);
   elements.severityWarningWrap.hidden = !shouldShowSeverityWarning;
   elements.severityWarningWrap.classList.toggle("has-warning", shouldShowSeverityWarning);

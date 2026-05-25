@@ -309,7 +309,7 @@ button.ghost {
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
   align-content: start;
   grid-auto-rows: min-content;
@@ -322,13 +322,16 @@ button.ghost {
   border: 1px solid rgba(31, 29, 24, 0.08);
   display: grid;
   gap: 8px;
+  min-width: 0;
 }
 
 .severity-value-wrap {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
+  width: 100%;
+  min-width: 0;
 }
 
 .metric strong {
@@ -355,6 +358,41 @@ button.ghost {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+
+.psi-gauge {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  height: 18px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(31, 29, 24, 0.1);
+  border: 1px solid rgba(31, 29, 24, 0.08);
+  margin-left: auto;
+}
+
+.psi-gauge-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  transition: width 220ms ease, background 220ms ease;
+}
+
+.psi-gauge-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1f1d18;
+  mix-blend-mode: screen;
+  pointer-events: none;
 }
 
 .severity-warning {
@@ -549,6 +587,10 @@ button.ghost {
   .metrics,
   .pollutant-row {
     grid-template-columns: 1fr;
+  }
+
+  .metric {
+    grid-column: auto;
   }
 
   .metrics .metric:nth-child(1) {
