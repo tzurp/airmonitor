@@ -119,6 +119,18 @@ h1 {
   -ms-user-select: none;
 }
 
+.radius-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#radiusValue {
+  color: var(--text-color, #000); /* or your normal text color */
+  opacity: 1;
+  font-weight: normal;
+}
+
 .status-card,
 .panel {
   background: var(--panel);
@@ -165,7 +177,7 @@ h1 {
 
 .controls {
   display: grid;
-  gap: 16px;
+  gap: 8px;
   align-content: start;
 }
 
@@ -253,7 +265,7 @@ button.ghost {
 
 .button-row {
   display: flex;
-  gap: 10px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 

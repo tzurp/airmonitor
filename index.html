@@ -42,11 +42,14 @@
           <p id="locationStatus" class="hint">Location has not been checked yet.</p>
           <button id="locationButton" type="button" class="ghost">Use my location</button>
         </div>
-        <label>
-          Radius (km)
+        <label class="radius-label">
+          <span class="radius-top">
+            Radius (km):
+            <span id="radiusValue"></span>
+          </span>
           <input id="radiusInput" type="range" min="1" max="30" step="1" />
-          <span id="radiusValue" class="inline-value"></span>
         </label>
+
         <div class="button-row">
           <button id="loadButton" type="button">Load air quality</button>
         </div>
@@ -61,37 +64,22 @@
           <div class="dominant-chip" id="dominantChip">Dominant pollutant</div>
         </div>
 
-          <div class="metrics">
-            <article class="metric">
-              <span>Nearby stations</span>
-              <strong id="stationCount">-</strong>
-            </article>
-            <article class="metric">
-              <span>Dominant PSI</span>
+        <div class="metrics">
+          <article class="metric">
+            <span>Severity</span>
+            <div class="severity-value-wrap">
+              <strong id="dominantSeverity">-</strong>
               <strong id="dominantPsi">-</strong>
-            </article>
-            <article class="metric">
-              <span>Severity</span>
-              <div class="severity-value-wrap">
-                <strong id="dominantSeverity">-</strong>
-                <span id="severityWarningWrap" class="severity-warning-wrap" hidden>
-                  <button
-                    id="severityWarning"
-                    class="severity-warning"
-                    type="button"
-                    aria-describedby="severityWarningTooltip"
-                    aria-expanded="false"
-                    aria-label="There is not enough data for this region. Try to increase the radius and load air quality again."
-                  >!</button>
-                  <span
-                    id="severityWarningTooltip"
-                    class="severity-tooltip"
-                    role="tooltip"
-                  >There is not enough data for this region. Try to increase the radius and load air quality again.</span>
-                </span>
-              </div>
-            </article>
-          </div>
+              <span id="severityWarningWrap" class="severity-warning-wrap" hidden>
+                <button id="severityWarning" class="severity-warning" type="button"
+                  aria-describedby="severityWarningTooltip" aria-expanded="false"
+                  aria-label="There is not enough data for this region. Try to increase the radius and load air quality again.">!</button>
+                <span id="severityWarningTooltip" class="severity-tooltip" role="tooltip">There is not enough data for
+                  this region. Try to increase the radius and load air quality again.</span>
+              </span>
+            </div>
+          </article>
+        </div>
 
         <div class="status-card">
           <div class="status-row">
@@ -99,6 +87,10 @@
             <strong id="connectionStatus">Ready</strong>
           </div>
           <span id="lastUpdated">Not loaded yet</span>
+          <div>
+            <span>Nearby stations:</span>
+            <strong id="stationCount">-</strong>
+          </div>
           <button id="installButton" type="button" class="ghost install-button">Install app</button>
         </div>
 
