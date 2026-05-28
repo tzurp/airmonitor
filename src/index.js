@@ -3,4 +3,4 @@ export { AirApiClient } from "./core/airApiClient.js";
 export { AirApiError } from "./core/airApiClient.js";
 export { AirQualityService } from "./core/airQualityService.js";
 export { distanceKm, isWithinRadius } from "./core/geodesy.js";
-export { calculatePsi, normalizePollutantName } from "./core/thresholds.js";
+export { calculatePsi, normalizePollutantName, supportedPollutants } from "./core/thresholds.js";
