@@ -1,4 +1,4 @@
-import { AirApiClient, AirApiError, AirQualityService } from "./src/index.js";
+import { AirApiClient, AirApiError, AirQualityService, supportedPollutants } from "./src/index.js";
 import { distanceKm, places } from "./src/index.js";
 
 const API_BASE_URL = "https://proud-star-44eb.bedekbyte.workers.dev/v1/envista";
@@ -730,14 +730,14 @@ function hasMissingFineDustData(summary) {
 
 function renderPollutantList(summary, dominantName) {
   const rows = summary.map((item) => {
-    const value = item.value ?? "N/A";
-    const psi = item.psi != null ? Math.round(item.psi) : "N/A";
-    const severity = item.severity?.label ?? "N/A";
-    const isDominant = item.pollutantName === dominantName;
-    const row = document.createElement("article");
-    row.className = `pollutant-row${isDominant ? " dominant" : ""}`;
+      const value = item.value ?? "N/A";
+      const psi = item.psi != null ? Math.round(item.psi) : "N/A";
+      const severity = item.severity?.label ?? "N/A";
+      const isDominant = item.pollutantName === dominantName;
+      const row = document.createElement("article");
+      row.className = `pollutant-row${isDominant ? " dominant" : ""}`;
 
-    row.innerHTML = `
+      row.innerHTML = `
       <div>
         <strong>${item.pollutantName}</strong>
         <div><small>${isDominant ? "Dominant pollutant" : item.stationName ?? "No station data"}</small></div>
@@ -747,8 +747,8 @@ function renderPollutantList(summary, dominantName) {
       <div><small>Severity</small><br /><strong>${severity}</strong></div>
     `;
 
-    return row;
-  });
+      return row;
+    });
 
   elements.pollutantList.replaceChildren(...rows);
 }
